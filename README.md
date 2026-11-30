@@ -26,6 +26,16 @@ sudo gpasswd lpadmin -a "$(id -un)"
 
 After adding yourself to the group, you will need to logout and login again to make the changes take effect.
 
+macOS
+==
+CUPS and python3 are already included with macOS. To get `smbclient`, install samba using [Homebrew](https://brew.sh):
+
+```
+brew install samba
+```
+
+On macOS, auprint uses the bundled `Generic-PDF_Printer-PDF-macOS.ppd` as the generic PPD file, so keep it in the same directory as the `auprint` script.
+
 
 TODO
 ==

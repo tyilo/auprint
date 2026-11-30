@@ -12,7 +12,7 @@ from pathlib import Path
 from shutil import which
 from subprocess import (DEVNULL, PIPE, CalledProcessError, check_call,
                         check_output, run)
-from sys import exit, stderr
+from sys import exit, platform, stderr
 from urllib.parse import quote
 
 try:
@@ -27,6 +27,7 @@ install the python keyring module using `pip install keyring`.""",
 
 
 DEBUG = False
+IS_MACOS = platform == "darwin"
 
 
 def debugprint(*args, **kwargs):
@@ -108,7 +109,12 @@ def gethostbyname(host, fallback=None):
 class AUPrint:
     IP = gethostbyname("prt11.uni.au.dk", "10.83.17.147")
     PPD_PATH = "/usr/share/ppd"
-    GENERIC_PPD = PPD_PATH + "/cupsfilters/Generic-PDF_Printer-PDF.ppd"
+    if IS_MACOS:
+        GENERIC_PPD = str(
+            Path(__file__).resolve().parent / "Generic-PDF_Printer-PDF-macOS.ppd"
+        )
+    else:
+        GENERIC_PPD = PPD_PATH + "/cupsfilters/Generic-PDF_Printer-PDF.ppd"
     TEST_PAGE = "/usr/share/cups/data/testprint"
     DOMAIN = "uni"
     BUILDING_NAMES = {
@@ -154,7 +160,8 @@ class AUPrint:
         else:
             samba_dir = Path("/etc/samba")
             samba_conf = samba_dir / "smb.conf"
-            if not samba_conf.exists():
+            # Homebrew's samba doesn't use /etc/samba/smb.conf
+            if not IS_MACOS and not samba_conf.exists():
                 print(f"The file {samba_conf} does not exist. Trying to create it:")
                 check_call(
                     ["sudo", "sh", "-c", f"mkdir -p {samba_dir} && touch {samba_conf}"]
@@ -167,10 +174,13 @@ class AUPrint:
                     return True
 
             stderr.buffer.write(p.stderr)
-            print(
-                "Error: smbclient doesn't seem to work, make sure /etc/samba/smb.conf exists",
-                file=stderr,
-            )
+            if IS_MACOS:
+                print("Error: smbclient doesn't seem to work", file=stderr)
+            else:
+                print(
+                    f"Error: smbclient doesn't seem to work, make sure {samba_conf} exists",
+                    file=stderr,
+                )
 
         return False
 
@@ -192,6 +202,10 @@ class AUPrint:
 
     @classmethod
     def check_cups(cls):
+        if IS_MACOS:
+            # macOS has no systemctl, and cupsd is started on demand by launchd
+            return True
+
         try:
             check_call(["systemctl", "status", "cups"], stdout=DEVNULL)
             return True
